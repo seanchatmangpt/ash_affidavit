@@ -15,6 +15,11 @@ exclude =
     tag
   end
 
+if :pack_root in exclude and System.get_env("ALLOW_SKIP_PACK_ROOT") != "1" do
+  IO.puts(:stderr, "REFUSED: ASH_AFFIDAVIT_PACK_ROOT is unset; set it, or ALLOW_SKIP_PACK_ROOT=1 to skip the :pack_root courts loudly")
+  System.halt(1)
+end
+
 if exclude != [] and System.get_env("CI") == "1" do
   IO.puts(:stderr, "REFUSED: CI=1 forbids excluded live courts: #{inspect(exclude)}")
   System.halt(1)

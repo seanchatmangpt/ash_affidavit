@@ -11,8 +11,10 @@
 #   --pack-root DIR  directory holding packs/ (default: git archive of pack_commit from $MARKETPLACE_REPO,
 #                    or $PACK_ROOT when set; the scratch export is acceptable while pack_commit is PENDING)
 #   ASH_AFFIDAVIT_PIN overrides the pin file path (used by the stale-pin court).
+#   ASH_AFFIDAVIT_REGISTRY_FILE / AFFIDAVIT_REPO, ASH_AFFIDAVIT_EXT_PACK_ROOT / MARKETPLACE_REPO: sources for the
+#   artifact pin registry and extension pack checks (exit 65 when neither resolves).
 # Exit: 0 ok, 64 usage, 65 no pack source, 66 pack export does not match pack_fingerprint
-# (REFUSED:PACK_FINGERPRINT_STALE for either pack, REFUSED:PACK_CONTENT_DIGEST_STALE, or REFUSED:CONTRACT_DIGEST_STALE; nothing is written).
+# (REFUSED:PACK_FINGERPRINT_STALE for either pack, REFUSED:PACK_CONTENT_DIGEST_STALE, REFUSED:ARTIFACT_PIN_REGISTRY_STALE, REFUSED:EXT_PACK_DIGEST_MISMATCH, or REFUSED:CONTRACT_DIGEST_STALE; nothing is written).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -56,6 +58,40 @@ WANT_PCD="$(pin pack_content_digest)"
 HAVE_PCD="$(cd "$SCRATCH" && PYTHONDONTWRITEBYTECODE=1 python3.11 -c 'import sys; sys.path.insert(0, sys.argv[1]); import receipt; from pathlib import Path; print(receipt.pack_content_digest(Path(sys.argv[2]), (sys.argv[3],)))' "$PACK/runners" "$PACK" "$(pin qualification_pack)")"
 if [ "$HAVE_PCD" != "$WANT_PCD" ]; then
   echo "REFUSED:PACK_CONTENT_DIGEST_STALE computed=$HAVE_PCD pin=$WANT_PCD" >&2; exit 66
+fi
+
+# artifact_pin_registry_sha256: sha256 of affidavit-wasm/registry/artifact-pin.json at affidavit_commit.
+# Source: $ASH_AFFIDAVIT_REGISTRY_FILE, else git show of affidavit_commit from $AFFIDAVIT_REPO (default ~/affidavit).
+WANT_APR="$(pin artifact_pin_registry_sha256)"
+if [ -n "${ASH_AFFIDAVIT_REGISTRY_FILE:-}" ]; then
+  [ -f "$ASH_AFFIDAVIT_REGISTRY_FILE" ] || { echo "consume.sh: registry file $ASH_AFFIDAVIT_REGISTRY_FILE missing" >&2; exit 65; }
+  cp "$ASH_AFFIDAVIT_REGISTRY_FILE" "$SCRATCH/artifact-pin.json"
+else
+  AREPO="${AFFIDAVIT_REPO:-$HOME/affidavit}"
+  git -C "$AREPO" show "$(pin affidavit_commit):affidavit-wasm/registry/artifact-pin.json" >"$SCRATCH/artifact-pin.json" 2>/dev/null \
+    || { echo "consume.sh: no artifact pin registry source; set ASH_AFFIDAVIT_REGISTRY_FILE or AFFIDAVIT_REPO" >&2; exit 65; }
+fi
+HAVE_APR="$(shasum -a 256 "$SCRATCH/artifact-pin.json" | cut -d' ' -f1)"
+if [ "$HAVE_APR" != "$WANT_APR" ]; then
+  echo "REFUSED:ARTIFACT_PIN_REGISTRY_STALE computed=$HAVE_APR pin=$WANT_APR" >&2; exit 66
+fi
+
+# ext_pack_content_digest: same computation as render_extension.sh (files except fixture/, sorted, double sha256).
+# Source: $ASH_AFFIDAVIT_EXT_PACK_ROOT, else $PACK_ROOT/packs/ash-extension-pack, else git archive of
+# ext_pack_base_commit from $MARKETPLACE_REPO (default ~/ggen-marketplace).
+XPACK="${ASH_AFFIDAVIT_EXT_PACK_ROOT:-$PACK_ROOT}/packs/$(pin ext_pack)"
+if [ ! -d "$XPACK" ]; then
+  XREPO="${MARKETPLACE_REPO:-$HOME/ggen-marketplace}"
+  mkdir -p "$SCRATCH/xexport"
+  git -C "$XREPO" archive "$(pin ext_pack_base_commit)" "packs/$(pin ext_pack)" 2>/dev/null | tar -x -C "$SCRATCH/xexport" 2>/dev/null \
+    || { echo "consume.sh: no extension pack source; set ASH_AFFIDAVIT_EXT_PACK_ROOT or MARKETPLACE_REPO" >&2; exit 65; }
+  XPACK="$SCRATCH/xexport/packs/$(pin ext_pack)"
+fi
+[ -d "$XPACK" ] || { echo "consume.sh: extension pack $XPACK missing" >&2; exit 65; }
+WANT_XD="$(pin ext_pack_content_digest)"
+HAVE_XD="$(cd "$XPACK" && find . -type f ! -path './fixture/*' | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
+if [ "$HAVE_XD" != "$WANT_XD" ]; then
+  echo "REFUSED:EXT_PACK_DIGEST_MISMATCH pack=$HAVE_XD pin=$WANT_XD" >&2; exit 66
 fi
 
 # One binding graph = binding + contract (Turtle permits concatenation; prefixes repeat harmlessly).

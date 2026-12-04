@@ -22,14 +22,14 @@ affidavit_base_commit = "97e6b526b091bf5e0e0299a84d9bc74889e38522"
 affidavit_commit = "4f654d21f3863ad89a11a62325c1dbf875cf72df"
 artifact_sha256 = "5cc37aea8e59f7139e2ff5d43ab3c3c82931285b6400cf45f943c61d21a41402"
 artifact_bytes = 660847
-# artifact_pin_registry_sha256 = sha256 of affidavit-wasm/registry/artifact-pin.json at affidavit_commit (not checked by consume.sh).
+# artifact_pin_registry_sha256 = sha256 of affidavit-wasm/registry/artifact-pin.json at affidavit_commit (consume.sh recomputes it from the registry file or `git show affidavit_commit:` and refuses a mismatch, exit 66).
 artifact_pin_registry_sha256 = "912c5a7c3d38fd053bb2c0fca8cc08bdc5138f9c9a08fb537f170342233355ee"
 contract_digest = "f156c190c6c6dca0be78c88ca3cb9f7fe01fca2bf31d0523477978abd656ccd8"
 authority_ceiling = "NONE"
 
 # ash-extension-pack: source of the generated Spark/Igniter surface (scripts/render_extension.sh). The export is
 # read at ext_pack_base_commit (== marketplace origin/main at the time; pack unchanged since) and refused unless its
-# content digest equals the pin. No authority.
+# content digest equals the pin (render_extension.sh and consume.sh both refuse a mismatch, exit 66). No authority.
 ext_pack = "ash-extension-pack"
 ext_pack_version = "0.3.0"
 ext_pack_base_commit = "80d429f13cc887f66855ba4029f6d83aa3a8098f"

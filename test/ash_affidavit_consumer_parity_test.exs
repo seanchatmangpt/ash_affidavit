@@ -123,6 +123,37 @@ defmodule AshAffidavit.ConsumerParityTest do
     refute File.exists?(out)
   end
 
+  for {name, key, code} <- [
+        {"artifact_pin_registry_sha256", "artifact_pin_registry_sha256", "REFUSED:ARTIFACT_PIN_REGISTRY_STALE"},
+        {"ext_pack_content_digest", "ext_pack_content_digest", "REFUSED:EXT_PACK_DIGEST_MISMATCH"}
+      ] do
+    @key key
+    @code code
+    @tag :pack_root
+    test "consume.sh refuses a stale #{name} and writes nothing" do
+      pack_root = System.fetch_env!("ASH_AFFIDAVIT_PACK_ROOT")
+      dir = Path.join(System.tmp_dir!(), "ash_affidavit_stale_#{@key}_#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf(dir) end)
+      File.mkdir_p!(dir)
+      pin_text = File.read!(Path.join(@root, "consumer-pack.pin"))
+      stale = String.replace(pin_text, ~r/(\n#{@key} = ")[0-9a-f]/, "\\1x")
+      refute stale == pin_text
+      stale_pin = Path.join(dir, "stale.pin")
+      File.write!(stale_pin, stale)
+      out = Path.join(dir, "out")
+
+      {log, status} =
+        System.cmd("bash", [Path.join(@root, "scripts/consume.sh"), "--out", out, "--pack-root", pack_root],
+          stderr_to_stdout: true,
+          env: [{"ASH_AFFIDAVIT_PIN", stale_pin}]
+        )
+
+      assert status == 66, log
+      assert log =~ @code
+      refute File.exists?(out)
+    end
+  end
+
   # Live regeneration needs python3.11 + ggen and ASH_AFFIDAVIT_PACK_ROOT.
   @tag :pack_root
   @tag timeout: 300_000
