@@ -33,10 +33,17 @@ defmodule AshAffidavit.Refusal do
 
   @registry_path Path.expand("../../priv/affidavit/capability-registry.json", __DIR__)
   @external_resource @registry_path
-  @engine_codes @registry_path
-                |> File.read!()
-                |> Jason.decode!()
-                |> Map.fetch!("error_codes")
+  # Compile-time registry bytes come from AshAffidavit.Engine.source_bytes/2 (mix.exs injects
+  # the exact bytes of this file for every build; under FMAM_POPCORN=1 the caller supplies
+  # them). This module performs no file reads; with no bytes supplied compilation is refused
+  # with the loader's typed refusal code — an empty registry is never a success.
+  engine_codes =
+    case AshAffidavit.Engine.source_bytes(:capability_registry) do
+      {:ok, bytes} -> bytes |> Jason.decode!() |> Map.fetch!("error_codes")
+      {:refused, code, message} -> raise ArgumentError, "AshAffidavit.Refusal refused (:#{code}): #{message}"
+    end
+
+  @engine_codes engine_codes
 
   @engine_input ~w(bad_json missing_field bad_field malformed)
   @engine_resource ~w(too_large too_deep missing_buffer)

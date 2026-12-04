@@ -15,4 +15,12 @@ exclude =
     tag
   end
 
+exclude =
+  if System.get_env("AFFIDAVIT_ENGINE") == "1" do
+    exclude
+  else
+    IO.puts(:stderr, "[SKIP] :engine tests excluded (no host); set AFFIDAVIT_ENGINE=1 with a started AshAffidavit.Host")
+    [:engine | exclude]
+  end
+
 ExUnit.start(exclude: exclude)

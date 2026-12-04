@@ -53,7 +53,10 @@ config :ash_affidavit, start_pool: true, pool: [size: 2]
 {:ok, %{"accepted" => true}} = AshAffidavit.call(%{"op" => "verify", "receipt" => assembled["receipt"]})
 
 AshAffidavit.ops()
-#=> ["capabilities", "commit", "assemble", "verify", "mine", "conform", "verify_signature_input", "certify_authzen_evidence", "certify_spiffe_evidence"]
+#=> ["capabilities", "commit", "assemble", "verify", "mine", "conform",
+#=>     "verify_signature_input", "certify_authzen_evidence",
+#=>     "certify_spiffe_evidence", "jcs_canonicalize", "smt_absence_verify",
+#=>     "range_proof_verify", "derive_subject_digest", "verify_signature"]
 ```
 
 Without `start_pool: true`, start `AshAffidavit.Pool` yourself, or `AshAffidavit.Host`, and pass

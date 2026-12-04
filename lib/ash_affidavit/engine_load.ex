@@ -14,6 +14,8 @@ defmodule AshAffidavit.EngineLoad do
   @import_module "wasi_snapshot_preview1"
   @required_exports ["af_abi_version", "af_alloc", "af_call", "af_free", "memory"]
   @event [:ash_affidavit, :engine, :admit]
+  @cache_cap 32
+  @order_key {__MODULE__, :compiled_order}
 
   @typedoc "An admitted engine. `engine`/`module` are handed to the host for instantiation."
   @type admitted :: %{
@@ -50,13 +52,14 @@ defmodule AshAffidavit.EngineLoad do
         nil -> compile_and_admit(digest, bytes, fuel?, expected)
       end
 
-    emit(digest, result)
+    emit(digest, result, expected != :unpinned)
     result
   end
 
-  def admit(_bytes, _opts) do
+  def admit(_bytes, opts) do
     refusal = Refusal.new(:wasm_invalid, "engine bytes must be a binary")
-    emit(nil, {:error, refusal})
+    pinned? = is_list(opts) and Keyword.get(opts, :expected_sha256) != :unpinned
+    emit(nil, {:error, refusal}, pinned?)
     {:error, refusal}
   end
 
@@ -96,9 +99,38 @@ defmodule AshAffidavit.EngineLoad do
          :ok <- check_imports(imports),
          :ok <- check_exports(exports) do
       entry = %{wasm_sha256: digest, imports: imports, exports: exports, engine: engine, module: module}
-      :persistent_term.put(cache_key(digest, fuel?), entry)
+      put_capped(cache_key(digest, fuel?), entry)
       {:ok, entry}
     end
+  end
+
+  @doc "Maximum compiled modules held in the node-local cache."
+  @spec cache_cap() :: pos_integer()
+  def cache_cap, do: @cache_cap
+
+  @doc "Number of compiled modules currently cached."
+  @spec cache_size() :: non_neg_integer()
+  def cache_size, do: length(:persistent_term.get(@order_key, []))
+
+  @doc false
+  # Oldest-first eviction: the order index lists keys oldest to newest; inserting past the
+  # cap erases from the head. Re-inserting an existing key refreshes it to newest.
+  @spec put_capped(term(), term()) :: :ok
+  def put_capped(key, entry) do
+    with_order_lock(fn ->
+      order = :persistent_term.get(@order_key, []) |> List.delete(key)
+      {evicted, kept} = Enum.split(order ++ [key], -@cache_cap)
+      Enum.each(evicted, &:persistent_term.erase/1)
+      :persistent_term.put(key, entry)
+      :persistent_term.put(@order_key, kept)
+      :ok
+    end)
+  end
+
+  # The order index is a read-modify-write on one persistent_term; concurrent admissions would
+  # lose entries. A node-local :global lock (retries until acquired) serializes the section.
+  defp with_order_lock(fun) do
+    :global.trans({{__MODULE__, :order}, self()}, fun, [node()], :infinity)
   end
 
   defp compile(bytes, fuel?) do
@@ -215,13 +247,13 @@ defmodule AshAffidavit.EngineLoad do
      })}
   end
 
-  defp emit(digest, result) do
+  defp emit(digest, result, pinned?) do
     {outcome, code} =
       case result do
         {:ok, _} -> {:admitted, nil}
         {:error, %Refusal{code: code}} -> {:refused, code}
       end
 
-    :telemetry.execute(@event, %{}, %{outcome: outcome, code: code, wasm_sha256: digest})
+    :telemetry.execute(@event, %{}, %{outcome: outcome, code: code, wasm_sha256: digest, pinned: pinned?})
   end
 end

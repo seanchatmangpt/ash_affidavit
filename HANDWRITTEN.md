@@ -46,6 +46,7 @@ Observed limits of the projection, kept as recorded divergences:
 | `lib/ash_affidavit/refusal.ex` | no pack template emits a per-contract refusal module; the generated host aliases `qri:refusalModule` and calls `Refusal.new/3` with host codes the contract does not declare; the flat engine error-code mapping and the class and outcome policy are hand policy. `authority_escalation` (class `refused_authority`) is the code for a response that states an authority above NONE |
 | `lib/ash_affidavit.ex` | no pack template emits a public API over the host (op registry from the capability registry, ok/refused/trap/unsupported mapping, flat-code envelope decoding, non-object request refusal, authority NONE guard `authority_none?/1`) |
 | `lib/ash_affidavit/application.ex` | no pack template emits an OTP application callback |
+| `lib/ash_affidavit/engine.ex` | engine seam (W8-ash-affidavit-popcorn-gate, 2026-11-27): no pack template emits a seam module — the pure-Elixir engine behaviour (`call/2`), the implementation configuration point (`config :ash_affidavit, :engine`, default `AshAffidavit.call/2`, refusal with `:host_not_started` when unconfigured) and the compile-time registry byte-source resolver (`source_bytes/2`: caller bytes, then the env bytes `mix.exs` injects from `priv/affidavit/*`, else refused `:wasm_unreadable`, never an empty registry) that lets `refusal.ex`, `ops.ex`, `resource/validate.ex` and `change/receipt.ex` compile with no host and no file reads under `FMAM_POPCORN=1` |
 | `priv/affidavit/capability-registry.json`, `op-examples.json` | copied from the engine repository's `registry/` (generated there by wasi-json-abi-pack); not generated here |
 | `lib/ash_affidavit/resource/normalize.ex` | `aex:normalizeModule` target: the pack pipes the raw section entities through it but emits no body |
 | `lib/ash_affidavit/resource/validate.ex` | `aex:validateDelegateModule` target: the pack emits the verifier shell, not the checks (registry membership, ceiling, timeout, trusted keys, singleton) |
@@ -63,11 +64,30 @@ signature-verify op and no subject-digest derivation op — `verified_pre_image`
 | `lib/ash_affidavit/signing/keys.ex` | no pack template emits a key/JWKS loading surface; structural
 normalization and closed algorithm-set routing only (the wasm ABI consumes no key material) |
 | `lib/ash_affidavit/chain_verifier.ex` | no pack template emits standalone Ed25519 chain verifier |
+| `lib/ash_affidavit/recovery.ex` | no pack template emits a passkey recovery coordinator (GAP-04): dual-key hardware FIDO2 prf
+enrollment for Seat AS-01 production activation (`primary_hw` + `backup_hw`, distinct authenticator ids),
+k-of-n RONR quorum over `break_glass_vault` officer commitments (k-1 refused, duplicate officer signature
+refused, replayed commitment refused), and offboarding rotation inputs (replacement prf commitment +
+departed-lease nullifier for the fmam `0x0505` .aod burn) with the break-glass record (`FLAG_BREAK_GLASS`,
+`1 <<< 6`, on the `0x0701` policy surface; critical `0x0404` OCEL 2.0 event struct; `odrl:Duty` for the
+post-incident RONR review due within 24 h). No cloud KMS or IdP path: `credential_role` is closed to
+`primary_hw`, `backup_hw`, `break_glass_vault`. Commitment structure and RONR quorum only — no WebAuthn
+ceremony or hardware-attestation signature verification exists in the dependency closure, and the module
+says so. Digests over real input bytes via the repo digest convention (`:crypto.hash(:sha256, ...)`,
+domain-separated, length-prefixed) |
 | `lib/ash_affidavit/ops.ex` | no pack template emits typed wrappers over the remaining wasm-ABI ops
 (`assemble`, `mine`, `conform`, `certify_authzen_evidence`, `certify_spiffe_evidence`, `jcs_canonicalize`,
 `smt_absence_verify`, `range_proof_verify`); one typed function plus a pure request-map builder per op,
 mirroring the `verify_signature` pattern; courts assert the built requests against
 `priv/affidavit/op-examples.json` (EA60 lane) |
+| `lib/ash_affidavit/dossier/common.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/ash_affidavit/dossier/cyclone_dx.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/ash_affidavit/dossier/vex.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/ash_affidavit/dossier/oscal.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/ash_affidavit/dossier/fria.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/ash_affidavit/dossier/seal.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/ash_affidavit/dossier/fmam_port.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
+| `lib/tai/affidavit/prime_dossier.ex` | hand-written irreducible residue pending ggen projection (UNSUPPORTED generator-capability) |
 | `test/support/affidavit_resource.ex` | test fixture resource and domain; no pack template emits Ash fixtures |
 | `.formatter.exs`, `.credo.exs`, `mix.exs` | repo configuration; no pack emits project config or the Spark formatter export list; `mix.exs` also holds the hand-declared deps (see gaps) |
 | `scripts/consume.sh`, `scripts/render_extension.sh`, `scripts/pack_fingerprint.py`, `ggen.toml` | consumer-side drivers; no pack emits them |

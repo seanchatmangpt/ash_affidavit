@@ -45,13 +45,13 @@ defmodule AshAffidavit.Resource do
           "Path of the engine wasm this resource expects. Declarative only: the host resolves and digest-pins the engine itself (see AshAffidavit.WasmConfig)."
       ],
       timeout_ms: [
-        type: :integer,
+        type: :pos_integer,
         required: false,
         default: 5000,
         doc: "Per-call timeout in milliseconds. Must be positive."
       ],
       trusted_keys: [
-        type: {:list, :string},
+        type: {:list, {:custom, AshAffidavit.Resource, :hex_key, []}},
         required: false,
         default: [],
         doc:
@@ -85,7 +85,7 @@ defmodule AshAffidavit.Resource do
           "Engine op name as an atom or string, for example :commit or :verify. Must be a member of AshAffidavit.ops/0; checked by the verifier."
       ],
       ceiling: [
-        type: :atom,
+        type: {:in, [:observe, :select, :construct]},
         required: false,
         default: :observe,
         doc:
@@ -110,4 +110,12 @@ defmodule AshAffidavit.Resource do
     transformers: [AshAffidavit.Resource.Persist],
     verifiers: [AshAffidavit.Resource.Verify],
     single_extension_kinds: [:ash_affidavit]
+
+  @doc false
+  # Spark.Options custom type: a 64-character hex string.
+  def hex_key(key) do
+    if is_binary(key) and String.match?(key, ~r/\A[0-9a-fA-F]{64}\z/),
+      do: {:ok, key},
+      else: {:error, "trusted_keys entries must be 64 hex characters, got #{inspect(key)}"}
+  end
 end

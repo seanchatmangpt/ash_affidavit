@@ -103,7 +103,7 @@ defmodule AshAffidavit.Change.Receipt do
     started = System.monotonic_time()
     op = Keyword.fetch!(opts, :op)
     request = Map.put(request_fields(changeset, opts[:request]), "op", op)
-    result = AshAffidavit.call(request, call_opts(opts))
+    result = AshAffidavit.Engine.call(request, call_opts(opts))
     emit(op, result, System.monotonic_time() - started)
 
     case result do
@@ -144,12 +144,23 @@ defmodule AshAffidavit.Change.Receipt do
   defp check_op(op) when is_atom(op) and not is_nil(op), do: check_op(Atom.to_string(op))
 
   defp check_op(op) when is_binary(op) do
-    if op in AshAffidavit.ops(),
+    if op in ops(),
       do: {:ok, op},
-      else: {:error, "unknown op #{inspect(op)}; the engine offers #{inspect(AshAffidavit.ops())}"}
+      else: {:error, "unknown op #{inspect(op)}; the engine offers #{inspect(ops())}"}
   end
 
   defp check_op(_), do: {:error, "`:op` is required and must be an atom or string"}
+
+  # Engine op names from the capability registry: the root module (and the whole wasm host) is
+  # not compiled under FMAM_POPCORN=1, so the names are read through the engine seam's
+  # byte-source resolver — the same injected registry bytes `AshAffidavit.ops/0` uses on the
+  # host build. With no bytes supplied this is refused, never an empty registry.
+  defp ops do
+    case AshAffidavit.Engine.source_bytes(:capability_registry) do
+      {:ok, bytes} -> bytes |> Jason.decode!() |> Map.fetch!("ops") |> Enum.map(& &1["name"])
+      {:refused, code, message} -> raise ArgumentError, "AshAffidavit.Change.Receipt refused (:#{code}): #{message}"
+    end
+  end
 
   defp check_phase(phase) when phase in @phases, do: :ok
   defp check_phase(phase), do: {:error, "`:phase` must be one of #{inspect(@phases)}, got #{inspect(phase)}"}

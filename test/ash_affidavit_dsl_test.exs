@@ -43,6 +43,16 @@ defmodule AshAffidavit.DslTest do
     end
   end
 
+  # Per-field constraints (ceiling, timeout_ms, trusted_keys) are enforced declaratively by the
+  # Spark schema: they raise a Spark.Error.DslError while the entity is built, before any verifier
+  # runs. Cross-field checks (unknown operation, singleton without server) stay verifier-stage.
+  # Both stages refuse; neither refusal is loosened by preferring one stage over the other.
+  defp refusal_errors(body) do
+    verifier_errors(body)
+  rescue
+    e in Spark.Error.DslError -> [e]
+  end
+
   defp with_io_stderr(fun) do
     parent = self()
     out = CaptureIO.capture_io(:stderr, fn -> send(parent, {:result, fun.()}) end)
@@ -53,7 +63,7 @@ defmodule AshAffidavit.DslTest do
   end
 
   defp refuses(body, fragment) do
-    assert [%Spark.Error.DslError{} = error] = verifier_errors(body)
+    assert [%Spark.Error.DslError{} = error] = refusal_errors(body)
     assert Exception.message(error) =~ fragment
   end
 
@@ -71,12 +81,12 @@ defmodule AshAffidavit.DslTest do
   end
 
   test "a bad ceiling is refused" do
-    refuses("operation :commit, ceiling: :root", "ceiling must be one of")
+    refuses("operation :commit, ceiling: :root", "expected one of [:observe, :select, :construct]")
   end
 
   test "a non-positive timeout is refused" do
-    refuses("runtime do\n timeout_ms 0\n end", "timeout_ms must be a positive integer")
-    refuses("runtime do\n timeout_ms(-5)\n end", "timeout_ms must be a positive integer")
+    refuses("runtime do\n timeout_ms 0\n end", "expected positive integer")
+    refuses("runtime do\n timeout_ms(-5)\n end", "expected positive integer")
   end
 
   test "a malformed trusted key is refused" do

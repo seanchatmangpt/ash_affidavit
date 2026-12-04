@@ -11,6 +11,8 @@ defmodule AshAffidavit.WasmConfig do
   @env "AFFIDAVIT_WASM_PATH"
   @manifest_rel "priv/affidavit/MANIFEST.json"
   @wasm_rel "priv/affidavit/affidavit.wasm"
+  # Size cap for MANIFEST.json; override via Application env :max_manifest_bytes.
+  @max_manifest_bytes 4_194_304
 
   @defaults %{
     fuel_per_ms: 1_000_000,
@@ -170,14 +172,53 @@ defmodule AshAffidavit.WasmConfig do
   defp limit(opts, key, default) do
     [Keyword.get(opts, key), Application.get_env(:ash_affidavit, key)]
     |> Enum.find(default, &(is_integer(&1) and &1 >= min_limit(key)))
+    |> min(max_limit(key))
   end
 
   defp min_limit(_key), do: 1
 
+  # Hard ceiling per key: opts/config can tune a limit, never lift it past this.
+  defp max_limit(:fuel), do: 1_000_000_000_000
+  defp max_limit(:fuel_per_ms), do: 100_000_000
+  defp max_limit(:instantiate_fuel), do: 100_000_000_000
+  defp max_limit(:memory_limit_bytes), do: 4_294_967_296
+  defp max_limit(:recycle_bytes), do: 4_294_967_296
+  defp max_limit(:max_queue), do: 65_536
+  defp max_limit(:max_response_bytes), do: 536_870_912
+  defp max_limit(:table_elements), do: 10_000_000
+  defp max_limit(:instances), do: 1_000
+  defp max_limit(:tables), do: 1_000
+  defp max_limit(:memories), do: 100
+  defp max_limit(:timeout_ms), do: 600_000
+  defp max_limit(_key), do: 1_000_000_000_000
+
+  @doc "The hard maximum for limit `key` (`limits/1` clamps to it)."
+  @spec hard_max(atom()) :: pos_integer()
+  def hard_max(key), do: max_limit(key)
+
+  # Stats the file BEFORE reading so an oversized path is never loaded.
+  defp read_capped(path, max) do
+    case File.stat(path) do
+      {:ok, %{type: :regular, size: size}} when size <= max -> File.read(path)
+      {:ok, %{type: :regular, size: size}} -> {:error, {:too_large, size, max}}
+      {:ok, _} -> {:error, :not_regular}
+      {:error, _} = error -> error
+    end
+  end
+
   defp read_manifest(path) do
-    case File.read(path) do
+    max = Application.get_env(:ash_affidavit, :max_manifest_bytes, @max_manifest_bytes)
+
+    case read_capped(path, max) do
       {:ok, raw} ->
         {:ok, raw}
+
+      {:error, {:too_large, size, limit}} ->
+        {:error,
+         Refusal.new(:wasm_unreadable, "#{path} is #{size} bytes, over the #{limit} byte cap", %{
+           path: path,
+           too_large: {size, limit}
+         })}
 
       {:error, reason} ->
         {:error, Refusal.new(:wasm_unreadable, "cannot read #{path}: #{:file.format_error(reason)}", %{path: path})}

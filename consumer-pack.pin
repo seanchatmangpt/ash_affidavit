@@ -9,9 +9,9 @@
 schema = "ash_affidavit.consumer-pack.pin/1"
 pack = "qri-consumer-binding-pack"
 pack_version = "26.9.30"
-pack_commit = "57345c2e725ca066837e98d0e327da51569be8ee"
+pack_commit = "05dfa8eeff5ba6b61ceeb53bcc68a10a21777b47"
 pack_base_commit = "80d429f13cc887f66855ba4029f6d83aa3a8098f"
-pack_fingerprint = "sha256:2a75e80e3e9cc39f7c5195ca870e298c7a3c446a9dac5e5e4e75cbdda7b9b0ff"
+pack_fingerprint = "sha256:736bca6c2ca0a763a7ffbd04e49ee619388ab98a5a4bd3eb6c98b16e5d2c55fb"
 pack_content_digest = "f1015c198374e5e9b3bf629dabb90a90a32127f5a60caa57fcb3d9dc61568bda"
 generator_version = "26.9.28"
 affidavit_base_commit = "97e6b526b091bf5e0e0299a84d9bc74889e38522"
@@ -33,8 +33,8 @@ ext_pack_content_digest = "978decb1f420589b5c0d1f714d54a5949b5f23c15feb27d88e414
 # sha256 of each generated file as written by consume.sh (checked by test/ash_affidavit_consumer_parity_test.exs)
 [generated]
 "lib/ash_affidavit/abi.ex" = "d07cc2762cc59d58f80e89ed7f1c0af6fa718dcc61bf038ad50ff66b243bf669"
-"lib/ash_affidavit/wasm_config.ex" = "9c3fd6049115d23d52ae6ac6aa9e6600d3465af1fbca5541a71ee58fd4c938d0"
-"lib/ash_affidavit/engine_load.ex" = "fbb0e2927498aa9691045cde8a242ce2ff8fe88d43b96a61a085d31979fb08b6"
+"lib/ash_affidavit/wasm_config.ex" = "12b01815f910eb1435652f624b0c8577203a22ad43649d51922e9cbc8f5be6bf"
+"lib/ash_affidavit/engine_load.ex" = "7882642e6f2b1aee84e65d43dd8fff70dfd5401ef078677cfb4c9121b667c094"
 "lib/ash_affidavit/host.ex" = "7e0a2a517d1bdabfba55b4d52472dc86f805875fe456db4e959051b820a4e267"
 "lib/ash_affidavit/pool.ex" = "f3cd7fb0a06b1528b09883187d68b5edb98330ebd6d480c154b57a59a2fdb638"
 "lib/mix/tasks/ash_affidavit.vendor.ex" = "54da31a3c98049bc18c62827d4ffaa6770a8c03326278adcd31deb58411dccbb"

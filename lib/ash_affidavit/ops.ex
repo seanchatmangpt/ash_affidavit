@@ -32,7 +32,17 @@ defmodule AshAffidavit.Ops do
 
   @registry_path Path.expand("../../priv/affidavit/op-examples.json", __DIR__)
   @external_resource @registry_path
-  @examples @registry_path |> File.read!() |> Jason.decode!() |> Map.fetch!("examples")
+  # Compile-time example bytes come from AshAffidavit.Engine.source_bytes/2 (mix.exs injects
+  # the exact bytes of this file for every build; under FMAM_POPCORN=1 the caller supplies
+  # them). This module performs no file reads; with no bytes supplied compilation is refused
+  # with the loader's typed refusal code — an empty registry is never a success.
+  examples =
+    case AshAffidavit.Engine.source_bytes(:op_examples) do
+      {:ok, bytes} -> bytes |> Jason.decode!() |> Map.fetch!("examples")
+      {:refused, code, message} -> raise ArgumentError, "AshAffidavit.Ops refused (:#{code}): #{message}"
+    end
+
+  @examples examples
 
   @doc "The documented example request for `op` from `priv/affidavit/op-examples.json`."
   @spec example_request(String.t()) :: map() | nil

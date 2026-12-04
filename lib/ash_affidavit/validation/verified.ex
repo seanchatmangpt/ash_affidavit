@@ -36,7 +36,7 @@ defmodule AshAffidavit.Validation.Verified do
         :ok
 
       receipt ->
-        case AshAffidavit.call(%{"op" => "verify", "receipt" => receipt}, server_opts(opts)) do
+        case AshAffidavit.Engine.call(%{"op" => "verify", "receipt" => receipt}, server_opts(opts)) do
           {:ok, %{"accepted" => true}} ->
             :ok
 
