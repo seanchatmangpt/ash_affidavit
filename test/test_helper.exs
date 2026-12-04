@@ -11,9 +11,14 @@ courts = [
 
 exclude =
   for {tag, var, what} <- courts, System.get_env(var) in [nil, ""] do
-    IO.puts(:stderr, "ash_affidavit tests: excluding :#{tag} (#{what}); #{var} is unset")
+    IO.puts(:stderr, "[SKIP] ash_affidavit tests: :#{tag} excluded (#{what}); #{var} is unset")
     tag
   end
+
+if exclude != [] and System.get_env("CI") == "1" do
+  IO.puts(:stderr, "REFUSED: CI=1 forbids excluded live courts: #{inspect(exclude)}")
+  System.halt(1)
+end
 
 exclude =
   if System.get_env("AFFIDAVIT_ENGINE") == "1" do

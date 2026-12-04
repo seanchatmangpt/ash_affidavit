@@ -63,6 +63,14 @@ defmodule AshAffidavit.ConsumerParityTest do
   end
 
   @tag :pack_root
+  test "qualification pack fingerprint equals the pin" do
+    pack = Path.join(System.fetch_env!("ASH_AFFIDAVIT_PACK_ROOT"), "packs/" <> pin()["qualification_pack"])
+    {out, status} = System.cmd("python3.11", [Path.join(@root, "scripts/pack_fingerprint.py"), pack])
+    assert status == 0, out
+    assert String.trim(out) == pin()["qualification_pack_fingerprint"], "qualification pack pin is stale"
+  end
+
+  @tag :pack_root
   test "consume.sh refuses a stale pack fingerprint and writes nothing" do
     pack_root = System.fetch_env!("ASH_AFFIDAVIT_PACK_ROOT")
     dir = Path.join(System.tmp_dir!(), "ash_affidavit_stale_#{System.unique_integer([:positive])}")
@@ -88,6 +96,30 @@ defmodule AshAffidavit.ConsumerParityTest do
 
     assert status == 66, log
     assert log =~ "REFUSED:PACK_FINGERPRINT_STALE"
+    refute File.exists?(out)
+  end
+
+  @tag :pack_root
+  test "consume.sh refuses a stale pack_content_digest and writes nothing" do
+    pack_root = System.fetch_env!("ASH_AFFIDAVIT_PACK_ROOT")
+    dir = Path.join(System.tmp_dir!(), "ash_affidavit_stale_pcd_#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf(dir) end)
+    File.mkdir_p!(dir)
+    pin_text = File.read!(Path.join(@root, "consumer-pack.pin"))
+    stale = String.replace(pin_text, ~r/(\npack_content_digest = ")[0-9a-f]/, "\\1x")
+    refute stale == pin_text
+    stale_pin = Path.join(dir, "stale.pin")
+    File.write!(stale_pin, stale)
+    out = Path.join(dir, "out")
+
+    {log, status} =
+      System.cmd("bash", [Path.join(@root, "scripts/consume.sh"), "--out", out, "--pack-root", pack_root],
+        stderr_to_stdout: true,
+        env: [{"ASH_AFFIDAVIT_PIN", stale_pin}]
+      )
+
+    assert status == 66, log
+    assert log =~ "REFUSED:PACK_CONTENT_DIGEST_STALE"
     refute File.exists?(out)
   end
 

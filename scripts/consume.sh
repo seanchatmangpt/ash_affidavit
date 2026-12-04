@@ -12,7 +12,7 @@
 #                    or $PACK_ROOT when set; the scratch export is acceptable while pack_commit is PENDING)
 #   ASH_AFFIDAVIT_PIN overrides the pin file path (used by the stale-pin court).
 # Exit: 0 ok, 64 usage, 65 no pack source, 66 pack export does not match pack_fingerprint
-# (REFUSED:PACK_FINGERPRINT_STALE; nothing is written).
+# (REFUSED:PACK_FINGERPRINT_STALE for either pack, REFUSED:PACK_CONTENT_DIGEST_STALE, or REFUSED:CONTRACT_DIGEST_STALE; nothing is written).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,6 +43,20 @@ HAVE_FP="$(python3.11 "$ROOT/scripts/pack_fingerprint.py" "$PACK")"
 if [ "$HAVE_FP" != "$WANT_FP" ]; then
   echo "REFUSED:PACK_FINGERPRINT_STALE pack=$HAVE_FP pin=$WANT_FP" >&2; exit 66
 fi
+QPACK="$PACK_ROOT/packs/$(pin qualification_pack)"
+WANT_QFP="$(pin qualification_pack_fingerprint)"
+[ -d "$QPACK" ] || { echo "REFUSED:QUALIFICATION_PACK_MISSING $QPACK" >&2; exit 66; }
+HAVE_QFP="$(python3.11 "$ROOT/scripts/pack_fingerprint.py" "$QPACK")"
+if [ "$HAVE_QFP" != "$WANT_QFP" ]; then
+  echo "REFUSED:PACK_FINGERPRINT_STALE qualification pack=$HAVE_QFP pin=$WANT_QFP" >&2; exit 66
+fi
+
+# pack_content_digest: receipt.py's digest over the pack sources composed with the qualification pack.
+WANT_PCD="$(pin pack_content_digest)"
+HAVE_PCD="$(cd "$SCRATCH" && PYTHONDONTWRITEBYTECODE=1 python3.11 -c 'import sys; sys.path.insert(0, sys.argv[1]); import receipt; from pathlib import Path; print(receipt.pack_content_digest(Path(sys.argv[2]), (sys.argv[3],)))' "$PACK/runners" "$PACK" "$(pin qualification_pack)")"
+if [ "$HAVE_PCD" != "$WANT_PCD" ]; then
+  echo "REFUSED:PACK_CONTENT_DIGEST_STALE computed=$HAVE_PCD pin=$WANT_PCD" >&2; exit 66
+fi
 
 # One binding graph = binding + contract (Turtle permits concatenation; prefixes repeat harmlessly).
 cp "$ROOT/ontology/affidavit-binding.ttl" "$SCRATCH/binding.ttl"
@@ -50,6 +64,13 @@ cat "$ROOT/ontology/affidavit-contract.ttl" >> "$SCRATCH/binding.ttl"
 
 GEN="$SCRATCH/out"
 python3.11 "$PACK/runners/consume.py" --binding "$SCRATCH/binding.ttl" --out "$GEN" >"$SCRATCH/consume.json"
+
+# The contract digest the runner computed must equal the pinned contract_digest (nothing is written on refusal).
+WANT_CD="$(pin contract_digest)"
+HAVE_CD="$(python3.11 -c 'import json,sys; print(json.load(open(sys.argv[1]))["contract_digest"])' "$SCRATCH/consume.json")"
+if [ "$HAVE_CD" != "$WANT_CD" ]; then
+  echo "REFUSED:CONTRACT_DIGEST_STALE computed=$HAVE_CD pin=$WANT_CD" >&2; exit 66
+fi
 
 DEST="${OUT:-$ROOT}"
 mkdir -p "$DEST/lib/ash_affidavit" "$DEST/lib/mix/tasks" "$DEST/priv/affidavit"

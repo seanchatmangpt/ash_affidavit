@@ -12,12 +12,17 @@ pack_version = "26.9.30"
 pack_commit = "05dfa8eeff5ba6b61ceeb53bcc68a10a21777b47"
 pack_base_commit = "80d429f13cc887f66855ba4029f6d83aa3a8098f"
 pack_fingerprint = "sha256:736bca6c2ca0a763a7ffbd04e49ee619388ab98a5a4bd3eb6c98b16e5d2c55fb"
-pack_content_digest = "f1015c198374e5e9b3bf629dabb90a90a32127f5a60caa57fcb3d9dc61568bda"
+qualification_pack = "qri-qualification-profile-pack"
+qualification_pack_fingerprint = "sha256:75c0345c65f67db8b30bba43073b43abd82c7cb05e8195b9a913d61d69ab0a44"
+# pack_content_digest = runners/receipt.py pack_content_digest(pack, composed=(qualification_pack,)) at pack_commit;
+# consume.sh recomputes and refuses a mismatch.
+pack_content_digest = "c91aa7c9d4a0790ae3a6ec589e90512d0e641b5f212839a6f13b206fd928b12e"
 generator_version = "26.9.28"
 affidavit_base_commit = "97e6b526b091bf5e0e0299a84d9bc74889e38522"
 affidavit_commit = "4f654d21f3863ad89a11a62325c1dbf875cf72df"
 artifact_sha256 = "5cc37aea8e59f7139e2ff5d43ab3c3c82931285b6400cf45f943c61d21a41402"
 artifact_bytes = 660847
+# artifact_pin_registry_sha256 = sha256 of affidavit-wasm/registry/artifact-pin.json at affidavit_commit (not checked by consume.sh).
 artifact_pin_registry_sha256 = "912c5a7c3d38fd053bb2c0fca8cc08bdc5138f9c9a08fb537f170342233355ee"
 contract_digest = "f156c190c6c6dca0be78c88ca3cb9f7fe01fca2bf31d0523477978abd656ccd8"
 authority_ceiling = "NONE"
