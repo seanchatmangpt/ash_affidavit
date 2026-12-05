@@ -30,7 +30,7 @@ defmodule AshAffidavit.Resource do
   @moduledoc """
   Spark.Dsl.Extension for `ash_affidavit`.
 
-  Manufactured by ash-extension-core-pack from an admitted `aex:AshExtensionSpec` --
+  Manufactured by ash-extension-pack from an admitted `aex:AshExtensionSpec` --
   do not hand-edit; regenerate from the spec instead.
   """
 
@@ -51,7 +51,7 @@ defmodule AshAffidavit.Resource do
         doc: "Per-call timeout in milliseconds. Must be positive."
       ],
       trusted_keys: [
-        type: {:list, {:custom, AshAffidavit.Resource, :hex_key, []}},
+        type: {:list, {:custom, AshAffidavit.Resource.Validate, :hex_key, []}},
         required: false,
         default: [],
         doc:
@@ -85,7 +85,7 @@ defmodule AshAffidavit.Resource do
           "Engine op name as an atom or string, for example :commit or :verify. Must be a member of AshAffidavit.ops/0; checked by the verifier."
       ],
       ceiling: [
-        type: {:in, [:observe, :select, :construct]},
+        type: {:one_of, [:observe, :select, :construct]},
         required: false,
         default: :observe,
         doc:
@@ -110,12 +110,4 @@ defmodule AshAffidavit.Resource do
     transformers: [AshAffidavit.Resource.Persist],
     verifiers: [AshAffidavit.Resource.Verify],
     single_extension_kinds: [:ash_affidavit]
-
-  @doc false
-  # Spark.Options custom type: a 64-character hex string.
-  def hex_key(key) do
-    if is_binary(key) and String.match?(key, ~r/\A[0-9a-fA-F]{64}\z/),
-      do: {:ok, key},
-      else: {:error, "trusted_keys entries must be 64 hex characters, got #{inspect(key)}"}
-  end
 end

@@ -31,9 +31,9 @@ authority_ceiling = "NONE"
 # read at ext_pack_base_commit (== marketplace origin/main at the time; pack unchanged since) and refused unless its
 # content digest equals the pin (render_extension.sh and consume.sh both refuse a mismatch, exit 66). No authority.
 ext_pack = "ash-extension-pack"
-ext_pack_version = "0.3.0"
-ext_pack_base_commit = "80d429f13cc887f66855ba4029f6d83aa3a8098f"
-ext_pack_content_digest = "978decb1f420589b5c0d1f714d54a5949b5f23c15feb27d88e414cb0e992635e"
+ext_pack_version = "0.5.0"
+ext_pack_base_commit = "3cb628104f8217f002e258fcd3f18ccc3f3f929b"
+ext_pack_content_digest = "cc57038fffd3111b2fd5cd0d0943eca990d5e55b442ea9539ae6ba0d526c0643"
 
 # sha256 of each generated file as written by consume.sh (checked by test/ash_affidavit_consumer_parity_test.exs)
 [generated]

@@ -17,13 +17,14 @@ aex:AshAffidavitSpec a aex:AshExtensionSpec ;
     aex:singleExtensionKind "ash_affidavit" ;
     aex:taskModuleName "AshAffidavit" ;
     aex:formatterModule "AshAffidavit.Formatter" ;
-    aex:installerRuntimeDep "wasmex|~> 0.15.1" ;
+    aex:installerRuntimeDep "wasmex ~> 0.15.1" ;
     aex:normalizeModule "AshAffidavit.Resource.Normalize" ;
     aex:normalizeFunction "normalize" ;
     aex:validateDelegateModule "AshAffidavit.Resource.Validate" ;
     aex:validateDelegateFunction "validate" ;
     aex:workflowReactor false ;
-    aex:workflowReversible false .
+    aex:workflowReversible false ;
+    aex:dslErrorFormat "structured" .
 
 aex:AshAffidavitSection a aex:DslSection ;
     aex:sectionOf aex:AshAffidavitSpec ;
@@ -47,13 +48,15 @@ aex:AshAffidavitRuntimeWasmPath a aex:EntitySchemaField ;
 
 aex:AshAffidavitRuntimeTimeout a aex:EntitySchemaField ;
     aex:fieldOf aex:AshAffidavitRuntimeEntity ;
-    aex:fieldOrder 2 ; aex:fieldName "timeout_ms" ; aex:fieldType "integer" ;
+    aex:fieldOrder 2 ; aex:fieldName "timeout_ms" ; aex:fieldType "pos_integer" ;
     aex:fieldRequired false ; aex:fieldDefault "5000" ;
     aex:fieldDoc "Per-call timeout in milliseconds. Must be positive." .
 
 aex:AshAffidavitRuntimeTrustedKeys a aex:EntitySchemaField ;
     aex:fieldOf aex:AshAffidavitRuntimeEntity ;
-    aex:fieldOrder 3 ; aex:fieldName "trusted_keys" ; aex:fieldType "list_string" ;
+    aex:fieldOrder 3 ; aex:fieldName "trusted_keys" ; aex:fieldType "list_custom" ;
+    aex:fieldCustomModule "AshAffidavit.Resource.Validate" ;
+    aex:fieldCustomFunction "hex_key" ;
     aex:fieldRequired false ; aex:fieldDefault "[]" ;
     aex:fieldDoc "Hex-encoded 32-byte public keys (64 characters each) the resource declares as trusted signers. Declarative only." .
 
@@ -89,7 +92,7 @@ aex:AshAffidavitOperationName a aex:EntitySchemaField ;
 
 aex:AshAffidavitOperationCeiling a aex:EntitySchemaField ;
     aex:fieldOf aex:AshAffidavitOperationEntity ;
-    aex:fieldOrder 2 ; aex:fieldName "ceiling" ; aex:fieldType "atom" ;
+    aex:fieldOrder 2 ; aex:fieldName "ceiling" ; aex:fieldType "one_of" ;
     aex:fieldRequired false ; aex:fieldDefault ":observe" ;
     aex:fieldDoc "Authority ceiling declared for the op: observe, select or construct. Declaring a ceiling never grants authority." .
 
@@ -98,3 +101,19 @@ aex:AshAffidavitOperationDoc a aex:EntitySchemaField ;
     aex:fieldOrder 3 ; aex:fieldName "doc" ; aex:fieldType "string" ;
     aex:fieldRequired false ;
     aex:fieldDoc "Free-text note on why the resource uses the op." .
+
+
+aex:AshAffidavitCeilingObserve a aex:FieldOneOfValue ;
+    aex:oneOfValueOf aex:AshAffidavitOperationCeiling ;
+    aex:oneOfValueOrder 1 ;
+    aex:oneOfValueName "observe" .
+
+aex:AshAffidavitCeilingSelect a aex:FieldOneOfValue ;
+    aex:oneOfValueOf aex:AshAffidavitOperationCeiling ;
+    aex:oneOfValueOrder 2 ;
+    aex:oneOfValueName "select" .
+
+aex:AshAffidavitCeilingConstruct a aex:FieldOneOfValue ;
+    aex:oneOfValueOf aex:AshAffidavitOperationCeiling ;
+    aex:oneOfValueOrder 3 ;
+    aex:oneOfValueName "construct" .

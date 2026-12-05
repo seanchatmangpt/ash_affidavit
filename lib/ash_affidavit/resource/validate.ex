@@ -67,4 +67,11 @@ defmodule AshAffidavit.Resource.Validate do
   end
 
   defp refusal(code, path, detail), do: %{code: code, detail: detail, path: path}
+  @doc false
+  # Spark.Options custom type: a 64-character hex string.
+  def hex_key(key) do
+    if is_binary(key) and String.match?(key, ~r/\A[0-9a-fA-F]{64}\z/),
+      do: {:ok, key},
+      else: {:error, "trusted_keys entries must be 64 hex characters, got #{inspect(key)}"}
+  end
 end
