@@ -18,7 +18,7 @@ Source: `ontology/affidavit-binding.ttl` + `ontology/affidavit-contract.ttl`. Co
 `lib/mix/tasks/ash_affidavit.vendor.ex`, `lib/mix/tasks/ash_affidavit.verify.ex`,
 `priv/affidavit/MANIFEST.json`.
 
-### ash-extension-pack 0.3.0 (Spark extension)
+### ash-extension-pack 0.5.0 (Spark extension)
 
 Source: `ontology/affidavit-extension.ttl` (`aex:` individuals). Command: `scripts/render_extension.sh`
 (`ggen.toml`; pack pinned by `ext_pack_*` in `consumer-pack.pin`, refused on a content-digest mismatch;
@@ -26,13 +26,13 @@ Source: `ontology/affidavit-extension.ttl` (`aex:` individuals). Command: `scrip
 written to; ggen runs in a scratch capsule.
 
 `lib/ash_affidavit/resource.ex` (extension, `Dsl.Runtime` and `Dsl.Operation` structs), `persist.ex`,
-`verify.ex`, `info.ex`, `test/ash_affidavit_composition_test.exs`.
+`verify.ex`, `info.ex`, `lib/mix/tasks/ash_affidavit.install.ex`, `test/ash_affidavit_composition_test.exs`.
 
 Observed limits of the projection, kept as recorded divergences:
 
-- The pack emits no per-entity `describe`, no moduledoc beyond boilerplate (it names `ash-extension-core-pack`,
-  a superseded pack), and the verifier carries no DSL `path` or `module`: the legality text embeds the path
-  in the message instead (`AshAffidavit.Resource.Validate`).
+- The pack emits no per-entity `describe` and no moduledoc beyond boilerplate (it names `ash-extension-core-pack`,
+  a superseded pack); the verifier (`AshAffidavit.Resource.Verify`) populates `module` and the first refusal's
+  DSL `path` on `Spark.Error.DslError`, embedding only any additional refusals' paths in `message`.
 - The `name` field of `operation` is type `any` (the pack's closed type set has no atom-or-string union); the
   verifier refuses anything that is not an engine op.
 - Info getters read a persisted section key, not the normalized `runtime`/`operations` split, so no
