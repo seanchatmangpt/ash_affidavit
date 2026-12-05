@@ -117,7 +117,9 @@ python3.11 "$PACK/runners/consume.py" --binding "$SCRATCH/binding.ttl" --out "$G
 
 # The contract digest the runner computed must equal the pinned contract_digest (nothing is written on refusal).
 WANT_CD="$(pin contract_digest)"
-HAVE_CD="$(python3.11 -c 'import json,sys; print(json.load(open(sys.argv[1]))["contract_digest"])' "$SCRATCH/consume.json")"
+HAVE_CD="$(python3.11 -c 'import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    print(json.load(fh)["contract_digest"])' "$SCRATCH/consume.json")"
 if [ "$HAVE_CD" != "$WANT_CD" ]; then
   echo "REFUSED:CONTRACT_DIGEST_STALE computed=$HAVE_CD pin=$WANT_CD" >&2; exit 66
 fi

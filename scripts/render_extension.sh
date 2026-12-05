@@ -30,7 +30,14 @@ while [ $# -gt 0 ]; do
 done
 
 pin() { sed -n "s/^$1 *= *\"\(.*\)\"/\1/p" "$ROOT/consumer-pack.pin" | head -1; }
-FILES="lib/ash_affidavit/resource.ex lib/ash_affidavit/persist.ex lib/ash_affidavit/verify.ex lib/ash_affidavit/info.ex lib/mix/tasks/ash_affidavit.install.ex test/ash_affidavit_composition_test.exs"
+FILES=(
+  lib/ash_affidavit/resource.ex
+  lib/ash_affidavit/persist.ex
+  lib/ash_affidavit/verify.ex
+  lib/ash_affidavit/info.ex
+  lib/mix/tasks/ash_affidavit.install.ex
+  test/ash_affidavit_composition_test.exs
+)
 
 SCRATCH="$(mktemp -d)"; trap 'rm -rf "$SCRATCH"' EXIT
 
@@ -69,22 +76,21 @@ render() {
   (cd "$cap" && ggen "${ggen_args[@]}" >"$cap/ggen.log" 2>&1) || { cat "$cap/ggen.log" >&2; exit 67; }
   mkdir -p "$dest"
   local f
-  for f in $FILES; do
+  for f in "${FILES[@]}"; do
     [ -f "$cap/$f" ] || { echo "render_extension.sh: ggen did not project $f" >&2; exit 67; }
     mkdir -p "$dest/$(dirname "$f")"; cp "$cap/$f" "$dest/$f"
   done
   # mix format needs the project's plugins; format in place under the repository formatter config.
   # Two passes: the first pass over raw template output is not yet a fixed point (heredoc call arguments).
-  local pass
-  for pass in 1 2; do
-    (cd "$ROOT" && mix format --dot-formatter "$ROOT/.formatter.exs" $(for f in $FILES; do printf '%s ' "$dest/$f"; done)) >/dev/null
+  for _ in 1 2; do
+    (cd "$ROOT" && mix format --dot-formatter "$ROOT/.formatter.exs" "${FILES[@]/#/$dest/}") >/dev/null
   done
 }
 
 if [ "$CHECK" = 1 ]; then
   render "$SCRATCH/run1"; render "$SCRATCH/run2"
   diff -r "$SCRATCH/run1" "$SCRATCH/run2" >/dev/null || { echo "REFUSED:NONDETERMINISTIC two renders differ" >&2; exit 68; }
-  for f in $FILES; do
+  for f in "${FILES[@]}"; do
     cmp -s "$SCRATCH/run1/$f" "$ROOT/$f" || { echo "REFUSED:DRIFT $f differs from the projection" >&2; exit 68; }
   done
   echo "render_extension: 2 renders byte-identical, 6 files equal the tree (pack $digest)"
@@ -93,5 +99,5 @@ fi
 
 DEST="${OUT:-$ROOT}"
 render "$SCRATCH/final"
-for f in $FILES; do mkdir -p "$DEST/$(dirname "$f")"; cp "$SCRATCH/final/$f" "$DEST/$f"; done
+for f in "${FILES[@]}"; do mkdir -p "$DEST/$(dirname "$f")"; cp "$SCRATCH/final/$f" "$DEST/$f"; done
 echo "rendered 6 files into $DEST (pack $digest)"

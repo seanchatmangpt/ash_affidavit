@@ -86,13 +86,12 @@ defmodule AshAffidavit.AshTest do
 
     test "the notifier emits the evidence after the action" do
       id = "ash-affidavit-notifier-#{System.unique_integer([:positive])}"
-      pid = self()
 
       :telemetry.attach(
         id,
         [:ash_affidavit, :notifier, :action],
-        fn _event, measurements, metadata, _config -> send(pid, {:notified, measurements, metadata}) end,
-        nil
+        &__MODULE__.handle_telemetry/4,
+        {self(), :notified}
       )
 
       Build |> Changeset.for_create(:record, %{name: "note"}) |> Ash.create!()
@@ -162,15 +161,18 @@ defmodule AshAffidavit.AshTest do
     AshAffidavit.call(request)
   end
 
+  def handle_telemetry(_event, measurements, metadata, {pid, tag}) do
+    send(pid, {tag, measurements, metadata})
+  end
+
   defp attach_telemetry do
     id = "ash-affidavit-test-#{System.unique_integer([:positive])}"
-    pid = self()
 
     :telemetry.attach(
       id,
       [:ash_affidavit, :op, :stop],
-      fn _event, measurements, metadata, _config -> send(pid, {:telemetry, measurements, metadata}) end,
-      nil
+      &__MODULE__.handle_telemetry/4,
+      {self(), :telemetry}
     )
 
     id

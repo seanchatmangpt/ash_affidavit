@@ -58,19 +58,22 @@ defmodule AshAffidavit.W346CacheCapTest do
     base = File.read!(WasmConfig.vendored_path())
     ref = make_ref()
     id = {__MODULE__, ref}
-    me = self()
 
     :telemetry.attach(
       id,
       [:ash_affidavit, :engine, :admit],
-      fn _e, _m, meta, _c -> send(me, {:admit, meta}) end,
-      nil
+      &__MODULE__.handle_telemetry/4,
+      self()
     )
 
     on_exit(fn -> :telemetry.detach(id) end)
 
     assert {:ok, _} = EngineLoad.admit(variant(base, 9999), expected_sha256: :unpinned)
     assert_receive {:admit, %{outcome: :admitted, pinned: false}}
+  end
+
+  def handle_telemetry(_event, _measurements, meta, pid) do
+    send(pid, {:admit, meta})
   end
 
   test "limits clamp to the hard maximum" do

@@ -145,13 +145,12 @@ defmodule AshAffidavit.AshAuthorityTest do
   describe "the notifier" do
     test "emits only evidence the change stored, and that evidence states NONE" do
       id = "ash-affidavit-authority-#{System.unique_integer([:positive])}"
-      pid = self()
 
       :telemetry.attach(
         id,
         [:ash_affidavit, :notifier, :action],
-        fn _e, _m, meta, _c -> send(pid, {:notified, meta}) end,
-        nil
+        &__MODULE__.handle_telemetry/4,
+        self()
       )
 
       Build |> Changeset.for_create(:record, %{name: "n"}) |> Ash.create!()
@@ -183,6 +182,10 @@ defmodule AshAffidavit.AshAuthorityTest do
     test "no upgrade task exists, so no upgrade path can set authority" do
       refute Code.ensure_loaded?(Mix.Tasks.AshAffidavit.Upgrade)
     end
+  end
+
+  def handle_telemetry(_event, _measurements, meta, pid) do
+    send(pid, {:notified, meta})
   end
 
   defp changeset_with(receipt),
