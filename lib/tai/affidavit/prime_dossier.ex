@@ -47,11 +47,20 @@ defmodule Tai.Affidavit.PrimeDossier do
     cap = Map.fetch!(@caps, phase)
 
     if share > cap,
-      do: {:error, Refusal.new(:bad_field, "subcontract share exceeds #{phase} cap", %{field: "subcontract_share", cap: cap, share: share})},
+      do:
+        {:error,
+         Refusal.new(:bad_field, "subcontract share exceeds #{phase} cap", %{
+           field: "subcontract_share",
+           cap: cap,
+           share: share
+         })},
       else: :ok
   end
 
-  defp check_share(_, _), do: {:error, Refusal.new(:bad_field, "phase must be :phase1|:phase2 with numeric subcontract_share", %{field: "phase"})}
+  defp check_share(_, _),
+    do:
+      {:error,
+       Refusal.new(:bad_field, "phase must be :phase1|:phase2 with numeric subcontract_share", %{field: "phase"})}
 
   defp seal_all([], _rails, _opts, acc), do: {:ok, Enum.reverse(acc)}
 

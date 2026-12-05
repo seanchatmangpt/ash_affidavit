@@ -51,7 +51,8 @@ defmodule AshAffidavit.Dossier.Oscal do
     list
     |> Enum.reduce_while({:ok, []}, fn f, {:ok, acc} ->
       with :ok <- Common.require_fields(f, ["uuid", "control_id", "status", "description"]),
-           true <- f["status"] in ["satisfied", "not-satisfied"] or Common.bad("status", "must be satisfied | not-satisfied") do
+           true <-
+             f["status"] in ["satisfied", "not-satisfied"] or Common.bad("status", "must be satisfied | not-satisfied") do
         {:cont,
          {:ok,
           [

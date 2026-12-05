@@ -60,7 +60,12 @@ defmodule AshAffidavit.Dossier.CycloneDx do
   defp components(_), do: Common.bad("components", "must be a list")
 
   defp component(c) do
-    base = %{"type" => Map.get(c, "type", "library"), "bom-ref" => c["bom_ref"], "name" => c["name"], "version" => c["version"]}
+    base = %{
+      "type" => Map.get(c, "type", "library"),
+      "bom-ref" => c["bom_ref"],
+      "name" => c["name"],
+      "version" => c["version"]
+    }
 
     Enum.reduce(["purl", "licenses", "hashes"], base, fn k, acc ->
       case c[k] do

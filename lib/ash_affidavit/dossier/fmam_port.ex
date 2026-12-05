@@ -49,7 +49,8 @@ defmodule AshAffidavit.Dossier.FmamPort.Default do
           {:error, Refusal.new(:engine_unclassified, "fmam refused the seal op", %{detail: inspect(detail)})}
       end
     else
-      {:error, Refusal.new(:host_not_started, "FmamOtp is not available; fmam seal ops cannot run", %{op: Enum.join(argv, " ")})}
+      {:error,
+       Refusal.new(:host_not_started, "FmamOtp is not available; fmam seal ops cannot run", %{op: Enum.join(argv, " ")})}
     end
   end
 end

@@ -16,7 +16,11 @@ exclude =
   end
 
 if :pack_root in exclude and System.get_env("ALLOW_SKIP_PACK_ROOT") != "1" do
-  IO.puts(:stderr, "REFUSED: ASH_AFFIDAVIT_PACK_ROOT is unset; set it, or ALLOW_SKIP_PACK_ROOT=1 to skip the :pack_root courts loudly")
+  IO.puts(
+    :stderr,
+    "REFUSED: ASH_AFFIDAVIT_PACK_ROOT is unset; set it, or ALLOW_SKIP_PACK_ROOT=1 to skip the :pack_root courts loudly"
+  )
+
   System.halt(1)
 end
 
