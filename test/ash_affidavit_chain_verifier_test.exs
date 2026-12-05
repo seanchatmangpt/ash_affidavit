@@ -26,7 +26,7 @@ defmodule AshAffidavit.ChainVerifierTest do
              case: :lower
            )
 
-  # RFC 8032 seeded settlement payload
+  # Synthetic seeded settlement payload (Ed25519; not an RFC 8032 §7.1 test vector)
   @tv3_msg "commercial-settlement-affidavit-tx-9941"
   @tv3_pub Base.decode16!("dd3c7dcb0215389e11290107ad28ba60a7bb47562f3cb4cc556628deadb6fce3", case: :lower)
   @tv3_sig Base.decode16!(
@@ -54,7 +54,9 @@ defmodule AshAffidavit.ChainVerifierTest do
 
       assert {:ok, :verified} = ChainVerifier.verify_settlement(affidavit)
     end
+  end
 
+  describe "synthetic settlement payload" do
     test "verifies vector 3 (multi-byte commercial settlement payload)" do
       affidavit = %{
         payload: @tv3_msg,

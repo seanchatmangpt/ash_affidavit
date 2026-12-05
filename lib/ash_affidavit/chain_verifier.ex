@@ -5,14 +5,17 @@
 
 defmodule AshAffidavit.ChainVerifier do
   @moduledoc """
-  Ed25519 cryptographic signature and pre-image chain verifier for commercial settlement
-  affidavits (`AshAffidavit`).
+  Ed25519 cryptographic signature verifier for commercial settlement affidavits (`AshAffidavit`).
 
-  Verifies detached Ed25519 signatures over canonical settlement payloads via `:crypto.verify/5`
-  and delegates CTP-ENVELOPE-v1 pre-image bindings to `AshAffidavit.Signing`.
+  Verifies detached Ed25519 signatures over settlement payloads via `:crypto.verify/5` against the
+  `public_key` embedded in the affidavit map.
 
   Supports raw 32-byte public keys and 64-byte signatures, as well as Base64 and Base64url
   (padded or unpadded) encoded inputs.
+
+  **Self-consistency only, not key authenticity:** `verify_settlement/1` proves only that
+  `signature` is valid for `payload` under the caller- or affidavit-supplied `public_key`. Callers
+  requiring signer authenticity must verify `public_key` against a trusted key registry separately.
 
   Any malformed, truncated, or bit-flipped Ed25519 signature or public key fails closed
   with `{:error, :invalid_ed25519_signature}`.
@@ -24,6 +27,19 @@ defmodule AshAffidavit.ChainVerifier do
   Returns `{:ok, :verified}` when the signature is a valid 64-byte Ed25519 signature over
   `payload` under the 32-byte `public_key`, or `{:error, :invalid_ed25519_signature}` when
   tampered or invalid.
+
+  Only checks cryptographic self-consistency against the supplied `public_key`, not trust-root
+  authenticity.
+
+      iex> pub = Base.decode16!("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", case: :lower)
+      iex> sig_hex =
+      ...>   "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155" <>
+      ...>   "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+      iex> sig = Base.decode16!(sig_hex, case: :lower)
+      iex> AshAffidavit.ChainVerifier.verify_settlement(%{payload: "", public_key: pub, signature: sig})
+      {:ok, :verified}
+      iex> AshAffidavit.ChainVerifier.verify_settlement(%{payload: "tampered", public_key: pub, signature: sig})
+      {:error, :invalid_ed25519_signature}
   """
   @spec verify_settlement(map()) :: {:ok, :verified} | {:error, :invalid_ed25519_signature}
   def verify_settlement(%{} = affidavit) do

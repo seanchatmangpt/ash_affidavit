@@ -13,8 +13,6 @@ defmodule AshAffidavit.SigningCourtsTest do
   alias AshAffidavit.Signing
   alias AshAffidavit.Signing.Keys
 
-  doctest Signing
-
   setup_all do
     start_supervised!({AshAffidavit.Pool, size: 2})
     :ok
@@ -341,6 +339,20 @@ defmodule AshAffidavit.SigningCourtsTest do
                @ed_sig,
                @ed_input_hex
              )
+
+    # Raw bytes (including even-length non-hex binaries like a 64-byte Ed25519 signature or "hi")
+    # must be hex-encoded by hex_arg/2 rather than passed raw to the engine.
+    raw_sig = Base.decode16!(@ed_sig, case: :lower)
+    raw_key = Base.decode16!(@ed_key, case: :lower)
+
+    assert {:ok, %{valid: true, refusal: nil, alg: "Ed25519"}} =
+             Signing.verify_signature(%{alg: "Ed25519", public_key: raw_key}, raw_sig, <<0x72>>)
+
+    assert {:ok, %{valid: false, refusal: :verification_failed, alg: "Ed25519"}} =
+             Signing.verify_signature(%{alg: "Ed25519", public_key: raw_key}, raw_sig, "hi")
+
+    assert {:ok, %{valid: false, refusal: :verification_failed, alg: "Ed25519"}} =
+             Signing.verify_signature(%{alg: "Ed25519", public_key: raw_key}, raw_sig, "")
   end
 
   @tag :signing

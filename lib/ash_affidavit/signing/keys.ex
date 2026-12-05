@@ -10,9 +10,9 @@ defmodule AshAffidavit.Signing.Keys do
 
   Structural only: a JWKS document is decoded, each key is checked for the members the trust
   plane's key model requires, and the set is normalized to plain maps with string keys. **No
-  cryptographic use is made of the material** — the pinned wasm ABI exposes no key-consuming op
-  (see `AshAffidavit.Signing`); these helpers exist so the host can gate and route key material
-  ahead of the op that will consume it (AG3 wasm build).
+  cryptographic use is made of the material here**; these helpers structurally gate and route
+  key material before passing it to `AshAffidavit.Signing.verify_signature/4` (the wasm
+  `verify_signature` op).
 
   Supported algorithm names follow the trust plane's `AlgorithmId` set plus the JOSE names of the
   same families: `ED25519`/`Ed25519`, `ES256`, `ES256K`, `ML_DSA65`, `SLH_DSA_SHA2_128s`, and the

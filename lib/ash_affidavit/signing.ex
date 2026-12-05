@@ -10,31 +10,34 @@ defmodule AshAffidavit.Signing do
 
   ## What this module actually verifies (and what it does not)
 
-  The pinned engine's only signing-surface op is `verify_signature_input`: given an envelope
-  document (the 12 signed fields of `CTP-ENVELOPE-v1`) it recomputes the canonical signing
-  pre-image — domain tag, length prefixes, JCS-canonical document bytes — and reports whether it
-  matches the caller-attested `expected_signing_input_hex`. It does **not** verify a cryptographic
-  signature against public key material, and it does **not** derive `subject_digest` (a
-  domain-separated BLAKE3 digest); those ops are absent from the pinned wasm ABI
-  (`AshAffidavit.ops/0` is the closed op list). This module therefore implements exactly what the
-  engine supports:
+  The pinned wasm ABI (`AshAffidavit.ops/0`) exposes three signing-surface ops:
+
+    * `verify_signature_input` (`verify_certified_receipt/4`, `signing_input/2`) — given the 12
+      signed fields of `CTP-ENVELOPE-v1`, recomputes the canonical signing pre-image (domain tag,
+      length prefixes, JCS-canonical document bytes) and checks `expected_signing_input_hex`;
+    * `derive_subject_digest` (`derive_subject_digest/3`, or via `:domain_tag` in
+      `verify_certified_receipt/4`) — computes the domain-separated BLAKE3 digest over `subject`;
+    * `verify_signature` (`verify_signature/4`) — verifies an ES256, ES256K, or Ed25519
+      signature against caller-supplied public key material and signing input.
+
+  `verify_certified_receipt/4` therefore performs:
 
     * typed host-side gates on the caller's input (shape, field closure, byte widths);
-    * the caller-attested subject binding — an equality check of `subject_digest` against an
-      expected digest the caller supplies, never a recomputation;
-    * the engine's pre-image binding — the one binding the engine can witness — through a real
-      `verify_signature_input` call.
+    * subject binding — either caller-attested (`:expected_subject_digest`) or engine-derived
+      (`:domain_tag` via `derive_subject_digest`), or `:unchecked` when neither is supplied;
+    * the engine's pre-image binding through a real `verify_signature_input` call.
 
-  A cryptographic signature over the pre-image, and the BLAKE3 `subject_digest` derivation, are
-  **not performed here**. Calling this "verified" without an external signer/verifier would be
-  overclaiming; the result carries `verified_pre_image` (engine witness) and `subject_binding`
-  (host witness) separately for exactly that reason.
+  `verify_certified_receipt/4` does **not** itself verify a cryptographic signature over the
+  pre-image — callers must invoke `verify_signature/4` separately. Calling an envelope "verified"
+  without both witnesses would be overclaiming; the result carries `verified_pre_image`,
+  `subject_binding`, and `subject_binding_source` separately for that reason.
 
   ## Result
 
       {:ok, %{verified_pre_image: boolean(),
               signing_input_hex: String.t(),
-              subject_binding: :verified | :unchecked}}
+              subject_binding: :verified | :unchecked,
+              subject_binding_source: :unchecked | :caller_attested | :engine_derived}}
       | {:refused | :trap | :unsupported, %AshAffidavit.Refusal{}}
 
   `verified_pre_image: false` is a successful engine answer (decided-negative), not a refusal —
@@ -100,10 +103,10 @@ defmodule AshAffidavit.Signing do
   such as a `signature` member are allowed and are not part of the signed bytes — the engine's
   canonicalizer excludes them). `payload_hash` is the SHA-256 of the attested payload, as 64 hex
   chars or 32 raw bytes; `subject` is the attested subject. Both are gated for shape here and are
-  **declared context only**: the engine binds neither (see the module doc), and this module does
-  not invent a binding law the trust plane does not define. The digest that binds them is the
-  envelope's `subject_digest`, checked only when the caller supplies
-  `:expected_subject_digest`.
+  **declared context only** unless `:expected_subject_digest` (caller-attested check) or
+  `:domain_tag` (engine-derived BLAKE3 check over `subject`) is supplied, in which case the
+  envelope's `subject_digest` must match that digest. Neither option binds `payload_hash` inside
+  the engine.
 
   Returns `{:ok, map}` on a successfully-decided engine answer (including
   `verified_pre_image: false`), or a typed outcome. Engine refusals (`missing_field` for an
@@ -344,15 +347,27 @@ defmodule AshAffidavit.Signing do
       {:ok, %{"digest_hex" => digest_hex, "pre_image_hex" => pre_image_hex}} ->
         decode_subject_digest_payload(digest_hex, pre_image_hex)
 
+      {:ok, _other} ->
+        {:trap, Refusal.new(:malformed_response, "engine derive_subject_digest response missed expected fields")}
+
       other ->
         other
     end
   end
 
-  defp decode_subject_digest_payload(digest_hex, pre_image_hex) do
-    with {:ok, digest} <- Base.decode16(digest_hex, case: :lower) do
-      {:ok, %{digest_hex: digest_hex, pre_image_hex: pre_image_hex, digest: digest}}
+  defp decode_subject_digest_payload(digest_hex, pre_image_hex)
+       when is_binary(digest_hex) and is_binary(pre_image_hex) do
+    case Base.decode16(digest_hex, case: :lower) do
+      {:ok, digest} ->
+        {:ok, %{digest_hex: digest_hex, pre_image_hex: pre_image_hex, digest: digest}}
+
+      :error ->
+        {:trap, Refusal.new(:malformed_response, "engine derive_subject_digest returned non-hex digest")}
     end
+  end
+
+  defp decode_subject_digest_payload(_digest_hex, _pre_image_hex) do
+    {:trap, Refusal.new(:malformed_response, "engine derive_subject_digest returned non-binary payload")}
   end
 
   @doc """
@@ -455,7 +470,8 @@ defmodule AshAffidavit.Signing do
   # else is treated as raw bytes and hex-encoded. Raw bytes that happen to be valid hex text are
   # indistinguishable and are taken as hex — the wire form is unambiguous either way.
   defp hex_arg(value, _name) when is_binary(value) do
-    if byte_size(value) > 0 and rem(byte_size(value), 2) == 0 and Base.decode16(value, case: :mixed) do
+    if byte_size(value) > 0 and rem(byte_size(value), 2) == 0 and
+         match?({:ok, _}, Base.decode16(value, case: :mixed)) do
       {:ok, value}
     else
       {:ok, Base.encode16(value, case: :lower)}
