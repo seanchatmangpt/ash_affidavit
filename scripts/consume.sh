@@ -98,8 +98,22 @@ fi
 cp "$ROOT/ontology/affidavit-binding.ttl" "$SCRATCH/binding.ttl"
 cat "$ROOT/ontology/affidavit-contract.ttl" >> "$SCRATCH/binding.ttl"
 
+WANT_GV="$(pin generator_version)"
+GGEN_BIN="${GGEN:-}"
+if [ -z "$GGEN_BIN" ]; then
+  if command -v ggen >/dev/null 2>&1 && ggen --version 2>/dev/null | grep -qF "ggen $WANT_GV"; then
+    GGEN_BIN="$(command -v ggen)"
+  elif [ -n "$WANT_GV" ] && [ -x "/opt/homebrew/Cellar/ggen/$WANT_GV/bin/ggen" ]; then
+    GGEN_BIN="/opt/homebrew/Cellar/ggen/$WANT_GV/bin/ggen"
+  elif command -v /opt/homebrew/bin/ggen >/dev/null 2>&1 && /opt/homebrew/bin/ggen --version 2>/dev/null | grep -qF "ggen $WANT_GV"; then
+    GGEN_BIN="/opt/homebrew/bin/ggen"
+  else
+    GGEN_BIN="$(command -v ggen || echo ggen)"
+  fi
+fi
+
 GEN="$SCRATCH/out"
-python3.11 "$PACK/runners/consume.py" --binding "$SCRATCH/binding.ttl" --out "$GEN" >"$SCRATCH/consume.json"
+python3.11 "$PACK/runners/consume.py" --binding "$SCRATCH/binding.ttl" --out "$GEN" --ggen "$GGEN_BIN" >"$SCRATCH/consume.json"
 
 # The contract digest the runner computed must equal the pinned contract_digest (nothing is written on refusal).
 WANT_CD="$(pin contract_digest)"

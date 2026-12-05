@@ -81,17 +81,25 @@ defmodule AshAffidavit.Dossier.Seal do
     end
   end
 
-  # `:fmam_port` absent: no seal op is invoked (prior behavior). `true` selects the default
+  # `:fmam_port` absent/false: no seal op is invoked (prior behavior). `true` selects the default
   # adapter; a module selects that `AshAffidavit.Dossier.FmamPort` implementation.
   defp fmam_seal(opts, opcode, bytes) do
     case Keyword.get(opts, :fmam_port) do
-      nil -> {:ok, %{}}
-      true -> fmam_seal(AshAffidavit.Dossier.FmamPort.Default, opcode, bytes)
-      port when is_atom(port) -> fmam_seal(port, opcode, bytes)
+      val when val in [nil, false] ->
+        {:ok, %{}}
+
+      true ->
+        run_fmam_seal(AshAffidavit.Dossier.FmamPort.Default, opcode, bytes)
+
+      port when is_atom(port) ->
+        run_fmam_seal(port, opcode, bytes)
+
+      _other ->
+        {:refused, Refusal.new(:bad_field, "fmam_port must be a module atom or boolean", %{field: "fmam_port"})}
     end
   end
 
-  defp fmam_seal(port, opcode, bytes) when is_atom(port) and is_integer(opcode) do
+  defp run_fmam_seal(port, opcode, bytes) when is_atom(port) and is_integer(opcode) do
     result = if opcode == 0x0505, do: port.seal_aod(bytes), else: port.seal_pccf(bytes)
 
     case result do
@@ -100,19 +108,23 @@ defmodule AshAffidavit.Dossier.Seal do
     end
   end
 
-  defp bind_envelope(nil,_hex, _bytes, _opts), do: :ok
+  defp bind_envelope(nil, _hex, _bytes, _opts), do: :ok
 
   defp bind_envelope(%{} = envelope, hex, _bytes, opts) do
     case envelope["subject_digest"] do
       d when is_binary(d) and byte_size(d) == 64 ->
         if String.downcase(d) == hex,
           do: :ok,
-          else: {:refused, Refusal.new(:bad_field, "envelope subject_digest does not bind the dossier digest", %{expected: hex})}
+          else:
+            {:refused,
+             Refusal.new(:bad_field, "envelope subject_digest does not bind the dossier digest", %{expected: hex})}
 
       d when is_binary(d) and byte_size(d) == 32 ->
         if Base.encode16(d, case: :lower) == hex,
           do: :ok,
-          else: {:refused, Refusal.new(:bad_field, "envelope subject_digest does not bind the dossier digest", %{expected: hex})}
+          else:
+            {:refused,
+             Refusal.new(:bad_field, "envelope subject_digest does not bind the dossier digest", %{expected: hex})}
 
       _ ->
         _ = opts

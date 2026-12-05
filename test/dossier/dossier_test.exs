@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 defmodule AshAffidavit.DossierTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias AshAffidavit.Dossier.{CycloneDx, Fria, Oscal, Seal, Vex}
 
@@ -50,6 +50,7 @@ defmodule AshAffidavit.DossierTest do
     f = %{"uuid" => "f1", "control_id" => "ac-2", "status" => "not-satisfied", "description" => "d"}
     input = %{"uuid" => "u", "title" => "t", "timestamp" => "2026-12-03T00:00:00Z", "findings" => [f]}
     assert {:ok, d} = Oscal.build(input)
+
     assert [%{"findings" => [%{"target" => %{"status" => %{"state" => "not-satisfied"}}}]}] =
              d["assessment-results"]["results"]
 
@@ -74,6 +75,7 @@ defmodule AshAffidavit.DossierTest do
     assert {:refused, %{details: %{field: "compensating_controls"}}} = Fria.build(%{@fria | "deviation" => dev})
 
     dev = Map.put(dev, "compensating_controls", ["double review"])
+
     assert {:ok, %{"sections" => %{"5_1_deviation" => %{"compensating_controls" => ["double review"]}}}} =
              Fria.build(%{@fria | "deviation" => dev})
   end
@@ -101,6 +103,10 @@ defmodule AshAffidavit.DossierTest do
 
   @tag :engine
   test "seal yields a 64-hex BLAKE3 digest through the real engine" do
+    if Process.whereis(AshAffidavit.Pool) == nil do
+      start_supervised!({AshAffidavit.Pool, size: 1})
+    end
+
     {:ok, bom} = CycloneDx.build(@bom)
 
     assert {:ok, %{digest_hex: hex, opcode: 0x0505, canonical_bytes: bytes}} =

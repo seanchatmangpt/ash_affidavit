@@ -1,5 +1,5 @@
 defmodule Tai.Affidavit.PrimeDossierTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias Tai.Affidavit.PrimeDossier
   alias AshAffidavit.Refusal
@@ -18,10 +18,18 @@ defmodule Tai.Affidavit.PrimeDossierTest do
   # Digest derivation goes through the live engine (AshAffidavit.Host); needs a running host.
   @tag :engine
   test "accepts permitted rails and seals each target" do
+    if Process.whereis(AshAffidavit.Pool) == nil do
+      start_supervised!({AshAffidavit.Pool, size: 1})
+    end
+
     assert {:ok, [c1, c2]} =
              PrimeDossier.seal_scope_matched_capsules(
                @targets,
-               opts(rails: [:azure_macc_private_offer, :commercial_subcontract_po], phase: :phase1, subcontract_share: 0.33)
+               opts(
+                 rails: [:azure_macc_private_offer, :commercial_subcontract_po],
+                 phase: :phase1,
+                 subcontract_share: 0.33
+               )
              )
 
     assert c1.target == %{"name" => "alpha"}
