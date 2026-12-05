@@ -60,7 +60,13 @@ render() {
   cp "$ROOT/ontology/affidavit-extension.ttl" "$cap/ontology/"
   cp -R "$PACK" "$cap/vendor/ash-extension-pack"
   rm -rf "$cap/vendor/ash-extension-pack/fixture"
-  (cd "$cap" && ggen sync run >"$cap/ggen.log" 2>&1) || { cat "$cap/ggen.log" >&2; exit 67; }
+  local ggen_args=(sync run)
+  if [ -f "$ROOT/ea.graph.json" ]; then
+    cp "$ROOT/ea.graph.json" "$cap/ea.graph.json"
+  elif ggen sync run --help 2>/dev/null | grep -q -- '--skip-ea-admission'; then
+    ggen_args+=(--skip-ea-admission)
+  fi
+  (cd "$cap" && ggen "${ggen_args[@]}" >"$cap/ggen.log" 2>&1) || { cat "$cap/ggen.log" >&2; exit 67; }
   mkdir -p "$dest"
   local f
   for f in $FILES; do
